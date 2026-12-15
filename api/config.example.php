@@ -42,6 +42,15 @@ return [
        En el hosting: https://tudominio.com.ar */
     'url_base' => 'http://localhost/fiambreria',
 
+    /* Clave con la que se firman los enlaces de "darme de baja de las
+       ofertas" que van en los correos. Tiene que ser una cadena larga
+       al azar y no cambiarse después: si se cambia, los enlaces de los
+       correos ya enviados dejan de funcionar. Para generar una:
+         php -r "echo bin2hex(random_bytes(32));"
+       Si queda vacía se deriva de los datos de la base, que en el
+       hosting alcanza, pero conviene ponerla. */
+    'clave_enlaces' => '',
+
     /* ------------------------------------------------------------
        Correo
        ------------------------------------------------------------ */

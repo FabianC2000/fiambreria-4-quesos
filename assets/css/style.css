@@ -1578,3 +1578,136 @@ ul{list-style:none}
 .menu-usuario a:hover{background:#F4F0F6}
 .menu-usuario button:focus-visible,
 .menu-usuario a:focus-visible{outline:2px solid var(--ciruela);outline-offset:-2px}
+
+/* ============================================================
+   COLOR  (diciembre 2026)
+
+   Hasta acá el sitio era crema, tinta y un solo dorado. Esta capa
+   le suma una paleta de almacén —tomate, hoja, queso, ciruela—
+   SIN tocar la estructura: todo lo de arriba sigue igual y esto
+   lo pisa. Para volver al diseño anterior alcanza con borrar desde
+   este comentario hasta el final del archivo.
+
+   Todos los pares texto/fondo de acá están medidos: 4,6:1 como
+   mínimo (AA), la mayoría arriba de 5,3:1.
+   ============================================================ */
+:root{
+  --rojo:#C62828;            /* tomate: ofertas, etiquetas — blanco encima 5,6:1 */
+  --rojo-barra:#A4161F;      /* barra superior — blanco encima 7,7:1 */
+  --rojo-suave:#FDECEA;
+  --verde:#1E7A4C;           /* hoja: novedades, "listo", stock — blanco encima 5,3:1 */
+  --verde-suave:#E4F3EA;
+  --queso:#FFF3D3;           /* franja amarilla suave */
+  --lila-suave:#F1E9F6;
+
+  --papel:#FFFAF1;           /* el fondo gana un poco de calidez */
+  --papel-2:#FBEFD9;
+}
+
+/* ---------- barra superior: roja ---------- */
+.barra-superior{
+  background:var(--rojo-barra);color:#FFE9E6;
+  border-bottom:1px solid rgba(255,255,255,.12);
+}
+.barra-dato svg{stroke:#FFE3A3}
+.barra-dato strong{color:#fff}
+.barra-superior-der a:hover{color:#FFE3A3}
+
+/* ---------- header: ciruela con degradé ---------- */
+.header-principal{
+  background:linear-gradient(100deg,#34203F 0%,#4A2E56 55%,#6A3B63 100%);
+}
+
+/* ---------- barra de secciones: dorada ---------- */
+.barra-secciones{
+  background:var(--oro);
+  box-shadow:0 2px 0 rgba(27,20,32,.12);
+}
+.barra-secciones-lista > :is(a,.abre-menu){color:var(--tinta);font-weight:600}
+.barra-secciones-lista > :is(a,.abre-menu) svg{opacity:.85}
+.barra-secciones-lista > :is(a,.abre-menu)::after{background:var(--tinta)}
+.barra-secciones-lista > :is(a,.abre-menu):hover{color:var(--tinta);background:rgba(27,20,32,.09)}
+.barra-secciones-lista > :is(a,.abre-menu).activo{color:var(--tinta);background:rgba(27,20,32,.12)}
+
+/* ---------- títulos de sección con su barrita de color ---------- */
+.linea-dorada{
+  width:56px;height:5px;border-radius:var(--r-pill);margin-top:var(--e-3);
+  background:linear-gradient(90deg,var(--oro) 0 60%,var(--rojo) 60% 100%);
+}
+
+/* ---------- franjas del inicio: cada sección con su tono ---------- */
+.seccion-alterna{background:var(--queso)}
+.seccion:has(#cinta-ofertas){background:var(--rojo-suave)}
+.seccion:has(#cinta-ofertas) .linea-dorada{background:linear-gradient(90deg,var(--rojo) 0 60%,var(--oro) 60% 100%)}
+.seccion:has(#cinta-fiambres){background:var(--lila-suave)}
+.seccion:has(#cinta-fiambres) .linea-dorada{background:linear-gradient(90deg,var(--ciruela) 0 60%,var(--oro) 60% 100%)}
+.seccion:has(#cinta-novedades){background:var(--verde-suave)}
+.seccion:has(#cinta-novedades) .linea-dorada{background:linear-gradient(90deg,var(--verde) 0 60%,var(--oro) 60% 100%)}
+
+/* ---------- cinta de beneficios: cada ícono en su círculo ---------- */
+.cinta svg{
+  width:40px;height:40px;padding:10px;border-radius:50%;margin-top:0;
+  background:var(--lila-suave);stroke:var(--ciruela);
+}
+.cinta:nth-child(1) svg{background:var(--queso);stroke:#8A5A00}
+.cinta:nth-child(2) svg{background:var(--verde-suave);stroke:var(--verde)}
+.cinta:nth-child(3) svg{background:var(--lila-suave);stroke:var(--ciruela)}
+.cinta:nth-child(4) svg{background:var(--rojo-suave);stroke:var(--rojo)}
+
+/* ---------- tira de categorías: cada rubro con su color ---------- */
+.tira-ico{
+  width:68px;height:68px;border:2px solid var(--acento,var(--ciruela));
+  background:color-mix(in srgb,var(--acento,var(--ciruela)) 12%,#fff);
+  color:var(--acento,var(--ciruela));
+}
+.tira-ico:has(img){background:var(--blanco)}
+.tira-item:hover .tira-nombre{color:var(--acento,var(--ciruela))}
+
+/* ---------- botones de contorno ---------- */
+.btn-linea{border:1.5px solid var(--ciruela);color:var(--ciruela);font-weight:600}
+
+/* ---------- etiquetas ---------- */
+.insignia,.banner-etiqueta{background:var(--rojo)}
+.insignia.nuevo{background:var(--verde)}
+
+/* ---------- productos ---------- */
+.producto-figura{background:var(--queso)}
+.tarjeta-producto{border-color:#EADFC9}
+
+/* ---------- encabezado de las páginas internas ---------- */
+.encabezado-pagina{
+  background:linear-gradient(115deg,#2B1836 0%,#4A2E56 58%,#7A2640 118%);
+  border-bottom:5px solid var(--oro);
+}
+.encabezado-pagina p,.migas{color:#E9E0EE}
+
+/* ---------- pie ---------- */
+.footer{
+  background:linear-gradient(180deg,#34203F 0%,#241529 100%);
+  border-top:5px solid var(--oro);
+}
+.footer-dato svg{stroke:#FFD27A}
+
+/* En el inicio la última franja es de color: sin este ajuste queda
+   una tira crema entre ella y el pie. */
+body[data-pagina="inicio"] .footer{margin-top:0}
+
+/* Las fotos de rubro son recortes con fondo transparente: ahora
+   apoyan sobre el tono del rubro en vez de sobre blanco. */
+.cat-figura:has(img){
+  background:#fff;
+  background:color-mix(in srgb,var(--acento,var(--ciruela)) 13%,#fff);
+}
+.tarjeta-categoria:hover .cat-figura:has(img){
+  background:color-mix(in srgb,var(--acento,var(--ciruela)) 20%,#fff);
+}
+
+/* "sin-tope" servía para pegar una sección a la anterior cuando las dos
+   eran del mismo color. Ahora la franja tiene su propio fondo, así que
+   recupera el aire de arriba; y como es la de ofertas, va en tomate suave. */
+.seccion-alterna.sin-tope{padding-top:var(--e-7);background:var(--rojo-suave)}
+.seccion-alterna.sin-tope .linea-dorada{background:linear-gradient(90deg,var(--rojo) 0 60%,var(--oro) 60% 100%)}
+
+/* El degradé del header llega a un ciruela más claro a la derecha:
+   el texto chico de las acciones sube de tono para mantener 4,5:1. */
+.accion-texto .chico{color:#E3D9E8}

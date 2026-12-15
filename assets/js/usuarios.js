@@ -92,6 +92,7 @@ FB.usuarios = (function () {
       '<p class="menu-usuario-quien">' + esc(sesion.nombre) + esc(apellido) +
       '<span>' + esc(sesion.correo) + '</span></p>' +
       '<a href="' + FB.ruta('cuenta/pedidos.html') + '">Mis pedidos</a>' +
+      '<a href="' + FB.ruta('cuenta/preferencias.html') + '">Mis preferencias</a>' +
       '<button type="button" id="menu-salir">Cerrar sesión</button>';
     document.body.appendChild(caja);
 

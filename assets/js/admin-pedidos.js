@@ -1,8 +1,8 @@
 /* ============================================================
    admin-pedidos.js — los pedidos, del lado del local
 
-   A diferencia de panel.html, esta pantalla sí necesita sesión:
-   muestra nombres, teléfonos y compras de otras personas. Quien
+   Esta pantalla necesita sesión de administrador (igual que
+   panel.php y tablero.php) y además muestra nombres, teléfonos y compras de otras personas. Quien
    manda es api/admin-pedidos.php, que exige rol 'admin'; acá
    adentro no hay ninguna comprobación que sirva como seguridad,
    porque cualquiera puede editar este archivo en su navegador.

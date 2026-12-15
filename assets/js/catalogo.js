@@ -550,7 +550,8 @@ FB.catalogo = (function () {
     if (!cont) return;
     cont.className = 'tira-categorias';
     cont.innerHTML = FB.catsDePortada().map((c) => `
-      <a class="tira-item" href="${FB.ruta('productos/productos.html')}?cat=${c.id}">
+      <a class="tira-item" href="${FB.ruta('productos/productos.html')}?cat=${c.id}"
+         style="--acento:${FB.colorCategoria[c.id] || 'var(--ciruela)'}">
         <span class="tira-ico">${FB.marcaCategoria(c)}</span>
         <span class="tira-nombre">${c.nombre}</span>
       </a>`).join('');

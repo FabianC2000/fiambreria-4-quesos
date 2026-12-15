@@ -40,27 +40,51 @@ solo si el local está abierto, usando la hora de Jujuy y no el reloj del visita
 
 ## Panel de administración y tablero
 
-En `/admin/` hay dos pantallas internas:
+En `/admin/` hay tres pantallas internas (las dos de abajo y `pedidos.html`, que
+se explica más adelante):
 
-- **`admin/panel.html`** — importa el catálogo desde un Excel. Descargás la
-  plantilla (viene con todos los productos actuales y una hoja con los valores
-  que acepta cada columna), editás los precios, la subís y el panel te muestra
+- **`admin/panel.php`** — importa el catálogo desde un Excel. Descargás la
+  planilla: trae todos los productos actuales ordenados por categoría, en una
+  tabla de Excel con columnas agrupadas por color, listas desplegables
+  (categoría, subcategoría según la categoría, tipo), avisos en rojo cuando
+  falta un precio y en gris lo que no corresponde al tipo, y una hoja
+  «Cómo se usa». **Para agregar un producto** se escribe en la primera fila
+  vacía debajo de la tabla (la tabla se agranda sola) y se deja el código
+  vacío. Editás, la subís y el panel te muestra
   qué cambia antes de aplicar nada: altas, modificaciones campo por campo, y qué
   productos dejarían de figurar. Si hay un error de carga no deja seguir.
   Al confirmar genera un `productos.js` actualizado para que reemplaces el que
   está en `assets/js/`.
 
-- **`admin/tablero.html`** — indicadores. La mitad de arriba es la salud del
+  Dos librerías de terceros, ambas con licencia permisiva y copiadas en
+  `assets/js/vendor/` (con su licencia al lado): **SheetJS** lee el Excel al
+  subirlo, y **ExcelJS** arma la planilla con formato al descargarla. ExcelJS
+  pesa ~1 MB y solo se carga al apretar «Descargar planilla»; si no pudiera
+  cargarse, el panel baja una planilla simple (sin colores ni listas) con
+  SheetJS, así el flujo no se corta.
+
+- **`admin/tablero.php`** — indicadores. La mitad de arriba es la salud del
   catálogo (cuántos productos, cuáles sin foto, qué categorías están vacías) y
   se calcula sobre los datos del sitio. La mitad de abajo es la demanda
   (pedidos, búsquedas sin resultado, reparto por sucursal) y sale del registro
   de uso del navegador.
 
-**Estas dos pantallas no se publican en internet y el flujo de GitHub Pages las
-excluye a propósito.** No tienen autenticación y no pueden tenerla: en un sitio
-estático cualquier contraseña viaja dentro del código. Se usan en local, con
-XAMPP. El día que haya un backend con login de verdad, se saca la exclusión del
-archivo `.github/workflows/publicar.yml`.
+**Las dos pantallas piden sesión de administrador, y la piden el servidor.** Son
+`.php` y no `.html` a propósito: lo primero que hacen es llamar a
+`fb_pagina_admin()` (en `api/auth.php`), y quien no pasa esa guardia no recibe
+ni una línea del HTML. Un chequeo escrito en JavaScript dentro de la propia
+página no habría protegido nada, porque se saltea con el botón derecho. A quien
+no inició sesión lo manda a `cuenta/ingresar.html` y, al entrar, lo trae de
+vuelta; a quien entró sin ser administrador le contesta 404, no 403.
+
+Los viejos `admin/panel.html` y `admin/tablero.html` quedaron como una página
+vacía que redirige a la dirección nueva (no se pudieron borrar al hacer el
+cambio). Se pueden borrar sin consecuencias.
+
+**Siguen sin publicarse en GitHub Pages**, y el flujo
+`.github/workflows/publicar.yml` las excluye a propósito: Pages no ejecuta PHP,
+así que servirían el código fuente como texto. Su lugar es XAMPP o un hosting
+con PHP. Hacer administrador a alguien se explica en "La pantalla del local".
 
 El registro de uso vive en el navegador de cada dispositivo, así que el tablero
 muestra lo de esa máquina y no la suma de todos los clientes. El propio tablero
@@ -124,8 +148,8 @@ Dos decisiones que conviene conocer antes de tocar el esquema:
 `04-recuperacion.sql` suma la columna que permite cerrar sesiones viejas.
 
 Los endpoints son `registro.php`, `ingresar.php`, `verificar.php`, `salir.php`,
-`yo.php`, `olvide.php`, `restablecer.php` y `reenviar.php`, y las pantallas
-están en `cuenta/`.
+`yo.php`, `olvide.php`, `restablecer.php`, `reenviar.php`, `preferencias.php` y
+`baja.php`, y las pantallas están en `cuenta/`.
 
 Tres decisiones que conviene conocer:
 
@@ -144,6 +168,35 @@ Tres decisiones que conviene conocer:
   comparando `clientes.clave_cambiada` contra el momento en que empezó cada
   sesión. Sin eso, cambiarla no echaría a nadie, que es justo lo que uno quiere
   cuando sospecha que se la robaron.
+
+### Darse de baja de las ofertas
+
+El registro promete que uno puede dejar de recibir ofertas cuando quiera, y la
+Ley 25.326 lo exige. Hay dos caminos, y los dos terminan igual: una fila nueva
+en `consentimientos` con `otorgado = 0`.
+
+- **Desde la cuenta:** `cuenta/preferencias.html` ("Mis preferencias", en el
+  menú de la sesión) muestra si hoy se reciben ofertas y deja cambiarlo.
+  Usa `api/preferencias.php`, que pide sesión y CSRF porque ahí también se
+  puede *dar* el consentimiento.
+- **Desde un correo:** `cuenta/baja.html?c=<cliente>&t=<firma>` no pide
+  sesión. La firma es un HMAC del número de cliente con una clave que solo
+  tiene el servidor (`fb_firma_baja()` en `api/auth.php`), así que un correo
+  viejo sigue sirviendo y nadie puede fabricar el enlace de otra persona.
+  Se abre en una pantalla con un botón, y no da de baja al abrirse: hay
+  programas de seguridad del correo que abren todos los enlaces, y ese clic
+  automático no puede decidir por nadie. Con ese enlace solo se puede *retirar*
+  el consentimiento, nunca otorgarlo; por eso `api/baja.php` no necesita CSRF.
+
+La clave de las firmas se pone en `clave_enlaces` de `config.php` (el ejemplo
+explica cómo generarla). Si falta, se deriva de las credenciales de la base: en
+el hosting alcanza, en XAMPP no, pero ahí no hay a quién engañar. Si se cambia
+la clave, los enlaces de los correos ya enviados dejan de funcionar.
+
+**Cuando se mande el primer correo de ofertas:** los destinatarios salen de
+`v_suscriptores_ofertas` (nunca de `clientes` directo) y cada mensaje lleva al
+pie `fb_enlace_baja($id)`. Hoy no hay ningún envío de ofertas armado; lo que
+existe es la mitad que hay que tener lista antes.
 
 ### Pedidos
 
@@ -181,7 +234,7 @@ Tres decisiones que conviene conocer:
 estado y por sucursal, busca por número, nombre o teléfono, y se actualiza
 sola cada 45 segundos mientras la pestaña esté a la vista.
 
-Esta pantalla **sí pide sesión**, a diferencia de la del catálogo: muestra
+Esta pantalla pide sesión, igual que el panel y el tablero, y además muestra
 nombres, teléfonos y compras de otras personas. Hace falta una cuenta con rol
 de administración, y eso se da una sola vez desde la base:
 
@@ -262,6 +315,8 @@ con formación legal antes de publicarse como válidas.
 Pendientes del lado técnico:
 
 - Guardar quién cambió cada estado de un pedido y cuándo.
+- Armar el envío de ofertas (hoy solo está la baja, no el envío), con el enlace
+  de baja al pie de cada correo.
 - Antes de abrir el formulario al público, Víctor Hugo Farfán, como responsable
   de la base, tiene que inscribirla en el Registro Nacional de Bases de Datos de
   la AAIP. El trámite es gratuito y se hace en línea; lo pide el artículo 21 de

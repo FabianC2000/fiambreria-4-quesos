@@ -29,11 +29,11 @@
     antes:       ['antes', 'precioanterior', 'precio anterior'],
     semana:      ['semana', 'ofertasemana', 'oferta de la semana'],
     g100:        ['precio100g', 'precio 100 g', '100g', 'preciog100'],
-    media:       ['preciomedia', 'media', 'mediabarra', 'media barra'],
+    media:       ['preciomedia', 'media', 'mediabarra', 'media barra', 'preciomediabarra'],
     kg:          ['preciokg', 'kg', 'kilo', 'preciokilo'],
-    u1:          ['preciou1', 'u1', 'unidad', 'preciounidad', 'precio1'],
-    u2:          ['preciou2', 'u2', 'llevando2', 'precio2'],
-    u6:          ['preciou6', 'u6', 'llevando6', 'precio6']
+    u1:          ['preciou1', 'u1', 'unidad', 'preciounidad', 'precio1', 'precio1unidad'],
+    u2:          ['preciou2', 'u2', 'llevando2', 'precio2', 'preciollevando2'],
+    u6:          ['preciou6', 'u6', 'llevando6', 'precio6', 'preciollevando6']
   };
 
   const plano = (t) => (t === null || t === undefined ? '' : String(t))
@@ -93,6 +93,12 @@
 
     filas.forEach((fila, i) => {
       const nro = i + 2;                       /* +2: fila 1 es el encabezado */
+
+      /* Una fila sin nada escrito no es un producto con errores: es
+         una fila que Excel guardó porque tenía formato. Se la saltea,
+         sin tocar la numeración, para que "fila 14" siga siendo la
+         14 del Excel. */
+      if (Object.values(fila).every((v) => String(v === null || v === undefined ? '' : v).trim() === '')) return;
       const val = (campo) => mapa[campo] ? fila[mapa[campo]] : undefined;
       const err = (campo, mensaje) => errores.push({ fila: nro, campo, mensaje });
 
@@ -286,7 +292,7 @@
 `/* === INICIO CATALOGO — no borres esta línea ===
    Generado por el panel de administración el ${hoy}.
    ${productos.length} productos. Para cambiarlos, importá un Excel
-   nuevo desde /admin/panel.html en lugar de editar a mano. */
+   nuevo desde /admin/panel.php en lugar de editar a mano. */
 FB.productos = [
 ${productos.map(aLinea).join(',\n\n')}
 ];
@@ -337,5 +343,277 @@ ${MARCA_FIN}`;
     return libro;
   }
 
-  FB.importador = { mapearColumnas, validar, asignarIds, comparar, generarArchivo, plantilla, plano, aNumero };
+
+  /* ---------------------------------------------------------- */
+  /* Plantilla con formato                                       */
+  /*                                                             */
+  /* La librería que lee los Excel (SheetJS, edición libre) no    */
+  /* puede escribir colores, listas desplegables ni tablas. Para  */
+  /* eso se usa ExcelJS, que se carga recién al apretar el botón: */
+  /* quien no baja la plantilla no paga su peso.                  */
+  /*                                                             */
+  /* Lo que se lee al subir el archivo sigue siendo SheetJS y la  */
+  /* hoja "Productos" tiene el encabezado en la fila 1, como     */
+  /* siempre: cambió el aspecto, no el formato.                   */
+  /* ---------------------------------------------------------- */
+
+  /* Los cinco grupos de columnas. Cada uno lleva un color de la
+     marca; todos dan más de 4,5:1 con el texto blanco del título. */
+  const GRUPOS = {
+    producto:  { color: '1A1625', nombre: 'Producto',          detalle: 'Código, Nombre y Marca' },
+    ubicacion: { color: '4A2E56', nombre: 'Dónde va',          detalle: 'Categoría, Subcategoría y Tipo' },
+    peso:      { color: '8A5A00', nombre: 'Precios por peso',  detalle: '100 g, media barra y kg: solo para los de tipo fiambre' },
+    unidad:    { color: '1F6B3A', nombre: 'Precios por unidad', detalle: '1 unidad, llevando 2 y llevando 6: solo para los de tipo unidad' },
+    vitrina:   { color: '5A5266', nombre: 'Oferta y vitrina',  detalle: 'Precio anterior, oferta de la semana, destacado, etiqueta y foto' }
+  };
+
+  /* El orden de las columnas es el de trabajo: primero quién es y
+     dónde va, enseguida los precios (que es lo que más se edita) y al
+     final lo que adorna. Cada título tiene que ser uno de los alias
+     de COLUMNAS: por eso "Precio media barra" y no "Media". */
+  const COLS_PLANTILLA = [
+    { titulo: 'Código',              grupo: 'producto',  ancho: 10, alinea: 'center', valor: (p) => p.id },
+    { titulo: 'Nombre',              grupo: 'producto',  ancho: 38, alinea: 'left',   valor: (p) => p.nombre },
+    { titulo: 'Marca',               grupo: 'producto',  ancho: 20, alinea: 'left',   valor: (p) => p.marca },
+    { titulo: 'Categoría',           grupo: 'ubicacion', ancho: 14, alinea: 'center', valor: (p) => p.categoria },
+    { titulo: 'Subcategoría',        grupo: 'ubicacion', ancho: 16, alinea: 'center', valor: (p) => p.sub },
+    { titulo: 'Tipo',                grupo: 'ubicacion', ancho: 10, alinea: 'center', valor: (p) => p.tipo },
+    { titulo: 'Precio 100 g',        grupo: 'peso',      ancho: 13, alinea: 'right',  precio: true, valor: (p) => (p.precios || {}).g100 },
+    { titulo: 'Precio media barra',  grupo: 'peso',      ancho: 15, alinea: 'right',  precio: true, valor: (p) => (p.precios || {}).media },
+    { titulo: 'Precio kg',           grupo: 'peso',      ancho: 12, alinea: 'right',  precio: true, valor: (p) => (p.precios || {}).kg },
+    { titulo: 'Precio 1 unidad',     grupo: 'unidad',    ancho: 14, alinea: 'right',  precio: true, valor: (p) => (p.precios || {}).u1 },
+    { titulo: 'Precio llevando 2',   grupo: 'unidad',    ancho: 15, alinea: 'right',  precio: true, valor: (p) => (p.precios || {}).u2 },
+    { titulo: 'Precio llevando 6',   grupo: 'unidad',    ancho: 15, alinea: 'right',  precio: true, valor: (p) => (p.precios || {}).u6 },
+    { titulo: 'Precio anterior',     grupo: 'vitrina',   ancho: 14, alinea: 'right',  precio: true, valor: (p) => p.antes },
+    { titulo: 'Oferta de la semana', grupo: 'vitrina',   ancho: 13, alinea: 'center', valor: (p) => (p.semana ? 'si' : '') },
+    { titulo: 'Destacado',           grupo: 'vitrina',   ancho: 12, alinea: 'center', valor: (p) => (p.destacado ? 'si' : '') },
+    { titulo: 'Etiqueta',            grupo: 'vitrina',   ancho: 17, alinea: 'left',   valor: (p) => p.etiqueta },
+    { titulo: 'Foto',                grupo: 'vitrina',   ancho: 30, alinea: 'left',   valor: (p) => p.img }
+  ];
+
+  const LETRA = (n) => String.fromCharCode(65 + n);            /* 0 → A (alcanza: son 17) */
+  const FILA_TOPE = 1000;      /* hasta dónde valen las listas y los avisos de color */
+  const argb = (hex) => 'FF' + hex;
+
+  /* Arma el libro. Recibe ExcelJS por parámetro para no depender de
+     que esté cargado como global. */
+  function armarLibro(ExcelJS) {
+    const cats = FB.categorias || [];
+    const orden = new Map(cats.map((c, i) => [c.id, i]));
+    /* Por categoría, y adentro el orden que ya tenían: así los
+       fiambres quedan juntos, los quesos juntos, y es más fácil
+       encontrar un producto que en una lista mezclada. */
+    const productos = (FB.productos || []).map((p, i) => ({ p, i }))
+      .sort((a, b) => (orden.get(a.p.categoria) - orden.get(b.p.categoria)) || (a.i - b.i))
+      .map((x) => x.p);
+
+    const libro = new ExcelJS.Workbook();
+    libro.creator = 'Fiambrería 4 Quesos';
+    libro.title = 'Catálogo de productos';
+    libro.created = new Date();
+
+    /* ---------- hoja 1: Productos ---------- */
+    const hoja = libro.addWorksheet('Productos', {
+      views: [{ state: 'frozen', xSplit: 2, ySplit: 1, showGridLines: false }],
+      properties: { tabColor: { argb: argb('4A2E56') } },
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+                   printTitlesRow: '1:1', margins: { left: 0.4, right: 0.4, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 } }
+    });
+
+    /* Tabla de Excel de verdad (no solo celdas con color): con ella, al
+       escribir debajo de la última fila la tabla se agranda sola y
+       arrastra el formato, los desplegables y los avisos. */
+    hoja.addTable({
+      name: 'TablaProductos',
+      ref: 'A1',
+      headerRow: true,
+      totalsRow: false,
+      style: { theme: 'TableStyleLight1', showRowStripes: true },
+      columns: COLS_PLANTILLA.map((c) => ({ name: c.titulo, filterButton: true })),
+      rows: productos.map((p) => COLS_PLANTILLA.map((c) => {
+        const v = c.valor(p);
+        return v === undefined || v === null || v === '' ? null : v;
+      }))
+    });
+
+    COLS_PLANTILLA.forEach((c, i) => { hoja.getColumn(i + 1).width = c.ancho; });
+
+    const encabezado = hoja.getRow(1);
+    encabezado.height = 36;
+    COLS_PLANTILLA.forEach((c, i) => {
+      const celda = encabezado.getCell(i + 1);
+      celda.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(GRUPOS[c.grupo].color) } };
+      celda.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      celda.border = { left: { style: 'thin', color: { argb: 'FFFFFFFF' } }, right: { style: 'thin', color: { argb: 'FFFFFFFF' } } };
+    });
+
+    /* El grupo se nota también en el cuerpo: una línea más marcada a la
+       izquierda de la primera columna de cada grupo. */
+    const inicioGrupo = new Set();
+    COLS_PLANTILLA.forEach((c, i) => { if (i > 0 && COLS_PLANTILLA[i - 1].grupo !== c.grupo) inicioGrupo.add(i); });
+
+    for (let f = 2; f <= productos.length + 1; f++) {
+      const fila = hoja.getRow(f);
+      fila.height = 21;
+      COLS_PLANTILLA.forEach((c, i) => {
+        const celda = fila.getCell(i + 1);
+        celda.font = { name: 'Calibri', size: 11, color: { argb: argb('2B2436') } };
+        celda.alignment = { vertical: 'middle', horizontal: c.alinea, indent: c.alinea === 'center' ? 0 : 1 };
+        celda.border = {
+          bottom: { style: 'thin', color: { argb: argb('EBE3D7') } },
+          left: inicioGrupo.has(i) ? { style: 'medium', color: { argb: argb('D8CEC0') } } : undefined
+        };
+        if (c.precio) celda.numFmt = '"$" #,##0';
+      });
+    }
+
+    /* ---------- listas desplegables y ayudas al escribir ---------- */
+    const L = (n, a, b) => `${LETRA(n)}${a}:${LETRA(n)}${b}`;
+    const hasta = FILA_TOPE;
+    const col = (titulo) => COLS_PLANTILLA.findIndex((c) => c.titulo === titulo);
+    const dv = (titulo, def) => hoja.dataValidations.add(L(col(titulo), 2, hasta), Object.assign({ allowBlank: true, showInputMessage: true }, def));
+
+    dv('Código', { type: 'textLength', operator: 'greaterThanOrEqual', formulae: [0],
+      promptTitle: 'Código', prompt: 'En los productos nuevos dejalo vacío: el panel le pone uno. No lo cambies en los que ya existen.' });
+    dv('Categoría', { type: 'list', formulae: [`Listas!$A$2:$A$${cats.length + 1}`], showErrorMessage: true, errorStyle: 'stop',
+      errorTitle: 'Categoría', error: 'Elegí una de la lista. Las categorías nuevas no se crean desde acá.',
+      promptTitle: 'Categoría', prompt: 'Elegí el rubro de la lista.' });
+    dv('Subcategoría', { type: 'list', formulae: [`INDIRECT($${LETRA(col('Categoría'))}2)`], showErrorMessage: false,
+      promptTitle: 'Subcategoría', prompt: 'Opcional. La lista cambia según la categoría; algunas no tienen subcategorías.' });
+    dv('Tipo', { type: 'list', formulae: ['"fiambre,unidad"'], showErrorMessage: true, errorStyle: 'stop',
+      errorTitle: 'Tipo', error: 'Tiene que ser fiambre (se vende por peso) o unidad.',
+      promptTitle: 'Tipo', prompt: 'fiambre: se vende por peso (100 g, media barra, kg). unidad: se vende por pieza (1, llevando 2, llevando 6).' });
+    COLS_PLANTILLA.filter((c) => c.precio).forEach((c) => {
+      const antes = c.titulo === 'Precio anterior';
+      dv(c.titulo, { type: 'decimal', operator: 'greaterThan', formulae: [0], showErrorMessage: true, errorStyle: 'stop',
+        errorTitle: 'Precio', error: 'Escribí solo el número, sin $ ni puntos, y mayor que cero. Ejemplo: 13900.',
+        promptTitle: c.titulo,
+        prompt: antes ? 'Solo si es una oferta: lo que costaba antes. Tiene que ser mayor que el precio actual.'
+                      : 'Solo el número, sin $ ni puntos. Ejemplo: 13900.' });
+    });
+    ['Oferta de la semana', 'Destacado'].forEach((t) => dv(t, { type: 'list', formulae: ['"si"'],
+      showErrorMessage: true, errorStyle: 'warning', errorTitle: t, error: 'Se completa con "si". Para que no, dejalo vacío.',
+      promptTitle: t, prompt: t === 'Destacado' ? 'Escribí si para que salga en "Los más pedidos". Vacío = no.'
+                                               : 'Escribí si para que salga en "Ofertas de la semana". Hace falta el Precio anterior.' }));
+    dv('Etiqueta', { type: 'textLength', operator: 'greaterThanOrEqual', formulae: [0],
+      promptTitle: 'Etiqueta', prompt: 'Opcional. El cartelito corto de la foto: Nuevo, Oferta, Más vendido…' });
+    dv('Foto', { type: 'textLength', operator: 'greaterThanOrEqual', formulae: [0],
+      promptTitle: 'Foto', prompt: 'El nombre del archivo, como está en assets/imagenes/productos/ (ej. jamon_cocido_lario.webp). Sin foto: vacío.' });
+
+    /* ---------- avisos de color ---------- */
+    const T = LETRA(col('Tipo')), N = LETRA(col('Nombre'));
+    const rango = (a, b) => `${LETRA(col(a))}2:${LETRA(col(b))}${hasta}`;
+    const gris = { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: argb('F2EEE8') } }, font: { color: { argb: argb('B5ADBF') } } };
+    const rojo = { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: argb('FBE9EB') } } };
+    const regla = (ref, formula, style, prioridad) =>
+      hoja.addConditionalFormatting({ ref, rules: [{ type: 'expression', formulae: [formula], style, priority: prioridad }] });
+
+    /* Lo que no corresponde al tipo se apaga: a un fiambre no se le
+       cargan precios por unidad. */
+    regla(rango('Precio 1 unidad', 'Precio llevando 6'), `$${T}2="fiambre"`, gris, 1);
+    regla(rango('Precio 100 g', 'Precio kg'),            `$${T}2="unidad"`,  gris, 2);
+    /* Y lo que corresponde y falta se marca en rojo, antes de subir. */
+    regla(rango('Precio 100 g', 'Precio kg'),
+          `AND($${N}2<>"",$${T}2="fiambre",${LETRA(col('Precio 100 g'))}2="")`, rojo, 3);
+    regla(rango('Precio 1 unidad', 'Precio llevando 6'),
+          `AND($${N}2<>"",$${T}2="unidad",${LETRA(col('Precio 1 unidad'))}2="")`, rojo, 4);
+    const P = LETRA(col('Precio anterior'));
+    regla(rango('Precio anterior', 'Precio anterior'),
+          `AND(${P}2<>"",${P}2<=IF($${T}2="fiambre",$${LETRA(col('Precio 100 g'))}2,$${LETRA(col('Precio 1 unidad'))}2))`, rojo, 5);
+
+    /* ---------- hoja 2: cómo se usa ---------- */
+    const guia = libro.addWorksheet('Cómo se usa', {
+      views: [{ showGridLines: false }],
+      properties: { tabColor: { argb: argb('A07515') } },
+      pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
+    guia.getColumn(1).width = 3;
+    guia.getColumn(2).width = 112;
+
+    let r = 1;
+    const texto = (t, o = {}) => {
+      const c = guia.getCell(r, 2);
+      c.value = t;
+      c.font = Object.assign({ name: 'Calibri', size: 11, color: { argb: argb('2B2436') } }, o.font || {});
+      c.alignment = { vertical: 'middle', wrapText: true, indent: o.indent || 0 };
+      if (o.fill) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(o.fill) } };
+      if (o.alto) guia.getRow(r).height = o.alto;
+      r++;
+    };
+    const hueco = () => { guia.getRow(r).height = 8; r++; };
+    const seccion = (t) => { hueco(); texto(t, { fill: '4A2E56', alto: 26, indent: 1, font: { bold: true, size: 12, color: { argb: 'FFFFFFFF' } } }); hueco(); };
+
+    texto('Planilla de productos', { alto: 34, font: { name: 'Cambria', size: 22, bold: true, color: { argb: argb('4A2E56') } } });
+    texto(`Fiambrería 4 Quesos · ${productos.length} productos · generada el ${new Date().toLocaleDateString('es-AR')}`,
+          { font: { size: 10, color: { argb: argb('5A5266') } } });
+
+    seccion('Cambiar un precio');
+    texto('Escribí el precio nuevo en la celda de la hoja Productos. Solo el número, sin $ ni puntos: 13900.', { indent: 1 });
+
+    seccion('Agregar un producto');
+    [ '1.  En la hoja Productos, bajá hasta la última fila.',
+      '2.  Escribí en la primera fila vacía, justo debajo del último producto. La tabla se agranda sola y trae los desplegables.',
+      '3.  Completá Nombre, Categoría y Tipo. El Código dejalo vacío: el panel le pone uno.',
+      '4.  Si es un fiambre, cargá los tres precios por peso (100 g, media barra y kg). Si es de unidad, los tres por unidad. Las celdas en gris no se completan.',
+      '5.  Si te falta un precio, la celda se pone en rojo. Opcional: marca, subcategoría, etiqueta, foto y destacado.'
+    ].forEach((t) => texto(t, { indent: 1 }));
+
+    seccion('Sacar un producto');
+    texto('Borrá la fila entera: clic derecho sobre ella, Eliminar, Filas de la tabla. El panel te va a avisar que ese producto "ya no figura", y recién deja de verse en el sitio cuando confirmes.', { indent: 1 });
+
+    seccion('Poner un producto en oferta');
+    texto('Completá el Precio anterior (tiene que ser mayor que el precio actual). Si además querés que salga en "Ofertas de la semana", escribí si en esa columna.', { indent: 1 });
+
+    seccion('Qué significan los colores de los títulos');
+    Object.values(GRUPOS).forEach((g) => texto(`${g.nombre}  ·  ${g.detalle}`, { fill: g.color, alto: 22, indent: 1, font: { bold: true, color: { argb: 'FFFFFFFF' } } }));
+
+    seccion('Categorías y subcategorías que existen');
+    cats.forEach((c) => texto(`${c.id}   →   ${(c.subs && c.subs.length) ? c.subs.map((s) => s.id).join(', ') : '(sin subcategorías)'}`, { indent: 1 }));
+    hueco();
+    texto('Las categorías y subcategorías nuevas no se crean desde el Excel: se agregan en el sitio.', { indent: 1, font: { italics: true, color: { argb: argb('5A5266') } } });
+
+    seccion('Cuando termines');
+    texto('Guardá el archivo, volvé al panel y subilo en el paso 2. El panel te muestra qué cambia antes de tocar nada.', { indent: 1 });
+
+    /* ---------- hoja 3 (oculta): las listas de los desplegables ---------- */
+    const listas = libro.addWorksheet('Listas', { state: 'hidden' });
+    listas.getCell('A1').value = 'categoria';
+    cats.forEach((c, i) => { listas.getCell(i + 2, 1).value = c.id; });
+    let colSub = 3;                                  /* C en adelante; B queda vacía a propósito */
+    cats.forEach((c) => {
+      if (c.subs && c.subs.length) {
+        const letra = LETRA(colSub - 1);
+        listas.getCell(1, colSub).value = c.id;
+        c.subs.forEach((s, k) => { listas.getCell(k + 2, colSub).value = s.id; });
+        libro.definedNames.add(`Listas!$${letra}$2:$${letra}$${c.subs.length + 1}`, c.id);
+        colSub++;
+      } else {
+        /* Sin subcategorías: el nombre apunta a una celda vacía, así
+           el desplegable queda vacío y no da error. */
+        libro.definedNames.add('Listas!$B$2:$B$2', c.id);
+      }
+    });
+
+    return libro;
+  }
+
+  function cargarExcelJS() {
+    if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+    return new Promise((resuelve, falla) => {
+      const s = document.createElement('script');
+      s.src = FB.ruta('assets/js/vendor/exceljs.min.js');
+      s.onload = () => (window.ExcelJS ? resuelve(window.ExcelJS) : falla(new Error('ExcelJS no quedó disponible')));
+      s.onerror = () => falla(new Error('no pude cargar assets/js/vendor/exceljs.min.js'));
+      document.head.appendChild(s);
+    });
+  }
+
+  /* Devuelve el contenido del .xlsx listo para descargar. */
+  async function plantillaXlsx() {
+    const ExcelJS = await cargarExcelJS();
+    return armarLibro(ExcelJS).xlsx.writeBuffer();
+  }
+
+  FB.importador = { mapearColumnas, validar, asignarIds, comparar, generarArchivo, plantilla, plantillaXlsx, armarLibro, plano, aNumero };
 })();

@@ -17,9 +17,9 @@
     <div class="contenedor">
       <div class="admin-marca">4 Quesos <span>Panel de administración</span></div>
       <nav class="admin-nav">
-        <a href="panel.html">Catálogo</a>
+        <a href="panel.php">Catálogo</a>
         <a href="pedidos.html" aria-current="page">Pedidos</a>
-        <a href="tablero.html">Tablero</a>
+        <a href="tablero.php">Tablero</a>
         <a href="../index.html">Ver el sitio</a>
       </nav>
     </div>
@@ -32,9 +32,9 @@
       <p class="admin-entrada">Los que entran por el sitio. La lista se actualiza sola
         cada 45 segundos mientras tengas esta pestaña a la vista.</p>
 
-      <!-- Esta pantalla sí pide sesión, a diferencia de la del
-           catálogo: muestra nombres, teléfonos y compras de otras
-           personas. Quien decide es el servidor. -->
+      <!-- Esta pantalla muestra nombres, teléfonos y compras de otras
+           personas. Los datos los entrega api/admin-pedidos.php, que
+           es quien exige la sesión de administrador. -->
       <div class="admin-aviso" id="aviso-pedidos" hidden></div>
 
       <div id="herramientas" hidden>

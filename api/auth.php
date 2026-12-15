@@ -183,6 +183,40 @@ function fb_exigir_admin(): array
     return $c;
 }
 
+/* Lo mismo, pero para las PÁGINAS internas del local (admin/panel.php,
+   admin/tablero.php) en vez de para un endpoint JSON. Se llama antes
+   de escribir una sola línea de HTML: quien no pasa la guardia no
+   recibe ni la pantalla.
+
+   Un endpoint contesta con un código y un JSON; una página tiene que
+   hacer lo que haría una persona: a quien no entró todavía lo manda a
+   iniciar sesión y, cuando entra, lo trae de vuelta; a quien entró
+   pero no es administrador le contesta 404, no 403, por la misma razón
+   que fb_exigir_admin: un 403 confirmaría que la pantalla existe.
+
+   Vive acá y no repetida en cada página: si hay que cambiar la regla,
+   se cambia en un solo lugar. */
+function fb_pagina_admin(): void
+{
+    header('X-Robots-Tag: noindex, nofollow');
+    /* Que ni el navegador ni un proxy guarden una copia: con la
+       pantalla en caché, el botón "atrás" mostraría el panel después
+       de cerrar sesión. */
+    header('Cache-Control: no-store, private');
+
+    $c = fb_cliente_actual();
+    if (!$c) {
+        $volver = 'admin/' . basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+        header('Location: ../cuenta/ingresar.html?volver=' . rawurlencode($volver));
+        exit;
+    }
+    if (($c['rol'] ?? '') !== 'admin') {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit('No encontré eso.');
+    }
+}
+
 /* ------------------------------------------------------------
    Validaciones
    ------------------------------------------------------------ */
@@ -320,4 +354,56 @@ function fb_consentimiento_vigente(PDO $db, int $clienteId, string $tipo): bool
                         WHERE cliente_id = ? AND tipo = ?');
     $st->execute([$clienteId, $tipo]);
     return (bool) $st->fetchColumn();
+}
+
+/* ------------------------------------------------------------
+   Baja de ofertas sin iniciar sesión
+
+   Registrarse promete que uno puede darse de baja "desde cualquiera
+   de esos correos". Para cumplirlo, cada correo de ofertas lleva un
+   enlace que identifica a la persona sin pedirle la contraseña: quien
+   quiere dejar de recibir publicidad no debería tener que acordarse
+   de cómo entrar para conseguirlo.
+
+   El enlace no lleva un token guardado en la base sino una firma:
+   HMAC del número de cliente con una clave que solo conoce el
+   servidor. Así vale mientras la cuenta exista (un correo viejo
+   tiene que seguir funcionando) y nadie puede fabricar el de otra
+   persona. Lo único que se puede hacer con él es retirar el
+   consentimiento, nunca darlo: por eso no necesita CSRF ni sesión.
+   ------------------------------------------------------------ */
+
+/* La clave de las firmas. Lo correcto es poner 'clave_enlaces' en
+   config.php (una cadena larga al azar). Si falta, se deriva de las
+   credenciales de la base: en el hosting, con una contraseña de
+   verdad, sigue sin poder adivinarse; en XAMPP, con la contraseña
+   vacía, no, pero ahí no hay a quién engañar. */
+function fb_clave_enlaces(): string
+{
+    $c = fb_config();
+    if (!empty($c['clave_enlaces'])) {
+        return (string) $c['clave_enlaces'];
+    }
+    return hash('sha256', 'baja-ofertas|' . ($c['base'] ?? '') . '|' . ($c['u'] ?? '') . '|' . ($c['clave'] ?? ''));
+}
+
+function fb_firma_baja(int $clienteId): string
+{
+    return hash_hmac('sha256', 'baja-ofertas|' . $clienteId, fb_clave_enlaces());
+}
+
+function fb_firma_baja_valida(int $clienteId, string $firma): bool
+{
+    /* hash_equals por lo mismo que con el CSRF: una comparación
+       común filtra, por lo que tarda, cuánto acertó quien prueba. */
+    return $clienteId > 0
+        && preg_match('/^[0-9a-f]{64}$/', $firma) === 1
+        && hash_equals(fb_firma_baja($clienteId), $firma);
+}
+
+/* El enlace que va al pie de cada correo de ofertas. */
+function fb_enlace_baja(int $clienteId): string
+{
+    $base = rtrim((string) (fb_config()['url_base'] ?? ''), '/');
+    return $base . '/cuenta/baja.html?c=' . $clienteId . '&t=' . fb_firma_baja($clienteId);
 }

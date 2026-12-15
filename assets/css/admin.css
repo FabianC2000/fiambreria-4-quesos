@@ -47,14 +47,24 @@ body.admin{background:var(--papel);min-height:100vh}
 
 /* ---------- zona de archivo ---------- */
 .soltar{
-  border:2px dashed #D8CEC0;border-radius:var(--r);
-  padding:var(--e-7) var(--e-5);text-align:center;cursor:pointer;
+  /* Es un <label>: en línea por defecto, y un borde en línea se parte
+     en pedazos al cruzar renglones. En bloque y en columna queda un
+     solo recuadro, con el contenido adentro y centrado. */
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--e-2);
+  position:relative;box-sizing:border-box;width:100%;min-height:150px;
+  background:#FDFBF8;border:2px dashed #D8CEC0;border-radius:var(--r);
+  padding:var(--e-6) var(--e-5);text-align:center;cursor:pointer;
   transition:border-color var(--rapido) var(--sale),background var(--rapido) var(--sale);
 }
 .soltar:hover,.soltar.encima{border-color:var(--ciruela);background:#FAF6FB}
-.soltar p{margin:var(--e-2) 0 0;color:#6B6075;font-size:var(--t-s)}
-.soltar strong{color:var(--ciruela);font-size:var(--t-m)}
+.soltar:focus-within{outline:3px solid var(--ciruela);outline-offset:3px}
+.soltar-icono{color:var(--ciruela);margin-bottom:var(--e-1)}
+.soltar-titulo{color:var(--ciruela);font-size:var(--t-m);font-weight:600}
+.soltar-formatos{color:#6B6075;font-size:var(--t-s)}
 .soltar input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+.plantilla-fila{display:flex;align-items:center;gap:var(--e-4);flex-wrap:wrap}
+.plantilla-nota{font-size:var(--t-s);color:#6B6075}
 
 /* ---------- resultados de validación ---------- */
 .resumen-import{display:flex;gap:var(--e-3);flex-wrap:wrap;margin-bottom:var(--e-4)}

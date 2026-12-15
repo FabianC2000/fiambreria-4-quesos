@@ -126,7 +126,7 @@ function fb_correo_verificacion(string $nombre, string $enlace, bool $ofertas): 
             . 'Si no fuiste vos quien se registró, ignorá este mensaje.</p>';
 
     $pie = $ofertas
-        ? 'Pediste recibir nuestras ofertas. Vas a poder darte de baja desde cualquier correo que te mandemos.'
+        ? 'Pediste recibir nuestras ofertas. Podés darte de baja cuando quieras: desde "Mis preferencias" en tu cuenta, o desde el enlace que va en cada correo de ofertas.'
         : 'No vas a recibir ofertas: solo mensajes necesarios de tu cuenta.';
 
     return ['Confirmá tu correo — Fiambrería 4 Quesos',

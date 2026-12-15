@@ -8,9 +8,9 @@ require_once __DIR__ . '/auth.php';
      POST  cambia el estado de uno
 
    Esta pantalla muestra datos de otras personas —nombre, teléfono,
-   qué compró cada una—, así que pide sesión con rol 'admin'. Es la
-   diferencia con panel.html, que no tiene contraseña: aquel arma un
-   archivo con el catálogo y no sabe nada de nadie.
+   qué compró cada una—, así que pide sesión con rol 'admin'. Las
+   otras pantallas del local (panel.php y tablero.php) piden lo mismo,
+   pero lo resuelven con fb_pagina_admin() antes de servir el HTML.
 
    Para hacer administrador a alguien, una vez que tiene su cuenta:
 

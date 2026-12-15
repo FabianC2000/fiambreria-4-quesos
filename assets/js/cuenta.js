@@ -222,6 +222,19 @@
   /* ---------------------------------------------------------- */
   /* Ingreso                                                     */
   /* ---------------------------------------------------------- */
+
+  /* A dónde ir después de entrar. Las pantallas internas del local
+     mandan a iniciar sesión con ?volver=admin/panel.php para traer de
+     vuelta a quien venía de ahí. Solo se acepta esa forma exacta: un
+     parámetro que se pudiera completar con cualquier dirección sería
+     un redireccionamiento abierto (alguien arma un enlace a nuestro
+     ingreso que, al entrar, lleva a un sitio ajeno parecido al
+     nuestro). */
+  function destinoIngreso() {
+    const v = new URLSearchParams(location.search).get('volver') || '';
+    return /^admin\/[a-z-]+\.php$/.test(v) ? v : 'index.html';
+  }
+
   async function ingreso() {
     const estado = await arrancar();
     const form = $('form-ingreso');
@@ -251,7 +264,7 @@
         const { datos: r } = await enviar('ingresar.php', datos);
         if (r.ok) {
           nota('Hola ' + esc(r.cliente.nombre) + '. Entrando…', true);
-          setTimeout(() => { location.href = FB.ruta('index.html'); }, 700);
+          setTimeout(() => { location.href = FB.ruta(destinoIngreso()); }, 700);
         } else if (r.verificar) {
           /* Falta confirmar el correo. El botón de reenvío va acá
              mismo, con la dirección que ya escribió: mandarla por la
@@ -607,5 +620,134 @@
     }
   }
 
-  FB.cuenta = { registro, ingreso, olvido, restablecer, pedidos, arrancar, enviar };
+  /* ---------------------------------------------------------- */
+  /* Mis preferencias                                            */
+  /*                                                             */
+  /* Hoy es una sola casilla: recibir o no las ofertas. Se guarda */
+  /* con un botón y no al tildar: cada cambio queda registrado    */
+  /* con fecha, y un registro de consentimiento no debería        */
+  /* llenarse de idas y vueltas de alguien que todavía está       */
+  /* decidiendo.                                                  */
+  /* ---------------------------------------------------------- */
+  async function preferencias() {
+    const form = $('form-preferencias');
+    if (!form) return;
+    const estado = await arrancar();
+    if (!estado) return;
+
+    if (!estado.sesion) {
+      nota('<p><strong>Entrá a tu cuenta para cambiar tus preferencias.</strong></p>' +
+           '<p><a href="ingresar.html">Iniciar sesión</a></p>', false);
+      return;
+    }
+
+    const casilla = $('ofertas');
+    const boton = $('btn-guardar');
+    let guardado = !!estado.cliente.ofertas;
+
+    casilla.checked = guardado;
+    form.hidden = false;
+    $('quien').textContent = 'Cuenta: ' + estado.cliente.correo;
+
+    casilla.addEventListener('change', () => {
+      boton.disabled = casilla.checked === guardado;
+      const caja = $('nota');
+      if (caja) caja.hidden = true;
+    });
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (casilla.checked === guardado) return;
+      ocupado(boton, true, 'Guardando…');
+      try {
+        const { datos: r } = await enviar('preferencias.php', { ofertas: casilla.checked });
+        if (r.ok) {
+          guardado = !!r.ofertas;
+          casilla.checked = guardado;
+          nota('<p>' + esc(r.mensaje || 'Listo.') + '</p>', true);
+        } else {
+          nota(esc(r.error || 'No pude guardar el cambio. Probá de nuevo.'), false);
+        }
+      } catch (e) {
+        nota('No pude comunicarme con el servidor.', false);
+      } finally {
+        ocupado(boton, false);
+        boton.disabled = casilla.checked === guardado;
+      }
+    });
+  }
+
+  /* ---------------------------------------------------------- */
+  /* Darse de baja de las ofertas desde el enlace de un correo   */
+  /*                                                             */
+  /* No pide sesión. Se muestra un botón en vez de dar de baja    */
+  /* apenas se abre el enlace: hay programas de seguridad del     */
+  /* correo que abren todos los enlaces para revisarlos, y ese    */
+  /* clic automático no puede decidir por la persona.             */
+  /* ---------------------------------------------------------- */
+  async function baja() {
+    const form = $('form-baja');
+    if (!form) return;
+    const estado = await arrancar();
+    if (!estado) return;
+
+    const parametros = new URLSearchParams(location.search);
+    const c = parametros.get('c') || '';
+    const t = parametros.get('t') || '';
+
+    function sinEnlace(texto) {
+      $('para-quien').textContent = '';
+      nota('<p>' + texto + '</p>' +
+           '<p><a href="' + FB.ruta('index.html') + '">Ir al sitio</a></p>', false);
+    }
+
+    if (!c || !t) {
+      sinEnlace('Este enlace está incompleto. Copialo entero desde el correo.');
+      return;
+    }
+
+    try {
+      const r = await fetch(api('baja.php') + '?c=' + encodeURIComponent(c) +
+                            '&t=' + encodeURIComponent(t),
+                            { credentials: 'same-origin', cache: 'no-store' });
+      const d = await r.json();
+      if (!d.valido) {
+        sinEnlace(esc(d.error || 'Este enlace no sirve.'));
+        return;
+      }
+      $('para-quien').textContent = 'Cuenta: ' + d.correo;
+      if (!d.suscripto) {
+        nota('<p><strong>Ya estabas dado de baja.</strong></p>' +
+             '<p>No te mandamos ofertas a esta dirección.</p>', true);
+        return;
+      }
+    } catch (e) {
+      nota('No pude verificar el enlace. Probá de nuevo en un rato.', false);
+      return;
+    }
+
+    form.hidden = false;
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const boton = $('btn-baja');
+      ocupado(boton, true, 'Guardando…');
+      try {
+        const { datos: r } = await enviar('baja.php', { c, t });
+        if (r.ok) {
+          form.hidden = true;
+          nota('<p><strong>' + esc(r.mensaje || 'Listo.') + '</strong></p>' +
+               '<p>Los mensajes de tu cuenta, como cambiar la contraseña, ' +
+               'te van a seguir llegando.</p>', true);
+        } else {
+          nota(esc(r.error || 'No pude procesar la baja. Probá de nuevo.'), false);
+        }
+      } catch (e) {
+        nota('No pude comunicarme con el servidor.', false);
+      } finally {
+        ocupado(boton, false);
+      }
+    });
+  }
+
+  FB.cuenta = { registro, ingreso, olvido, restablecer, pedidos, preferencias, baja, arrancar, enviar };
 })();
